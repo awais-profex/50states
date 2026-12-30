@@ -14,14 +14,15 @@
   --gold:#e9c07a;
   --gold-2:#f7ddb0;
   --on-gold:#1b1305;
-  --bg:#04110d;
   --glass:rgba(6,24,18,.42);
+  --bubble:rgba(6,24,18,.56);
   --line:rgba(233,192,122,.20);
   --line-strong:rgba(233,192,122,.46);
   --line-soft:rgba(255,255,255,.09);
   --r:28px;
   --gap:10px;
   --shadow:0 22px 50px -22px rgba(0,0,0,.78), inset 0 1px 0 rgba(255,255,255,.06);
+  --cols:5;
 }
 *{margin:0;padding:0;box-sizing:border-box}
 html{background:#04110d}
@@ -38,7 +39,7 @@ button,input{font:inherit;color:inherit}
 button{cursor:pointer}
 ::selection{background:var(--gold);color:var(--on-gold)}
 
-/* ===== BACKGROUND (US map) ===== */
+/* ===== BACKGROUND ===== */
 .bg{
   position:fixed;inset:0;z-index:-2;
   background:#04110d url("bg/us-map.jpg") center/cover no-repeat;
@@ -53,7 +54,7 @@ button{cursor:pointer}
 
 /* ===== SHELL ===== */
 .shell{
-  max-width:1760px;
+  max-width:1500px;
   margin:0 auto;
   padding:14px;
   display:flex;
@@ -63,7 +64,7 @@ button{cursor:pointer}
 
 /* ===== HEADER ===== */
 .header{
-  position:sticky;top:14px;z-index:50;
+  position:sticky;top:14px;z-index:60;
   display:grid;
   grid-template-columns:44px 1fr 44px;
   align-items:center;
@@ -163,45 +164,55 @@ button{cursor:pointer}
   padding:36px 0;
 }
 
-/* ===== GRID (true per-column masonry) ===== */
+/* ===== GRID ===== */
 .grid{
-  display:flex;
+  display:grid;
+  grid-template-columns:repeat(var(--cols), minmax(0,1fr));
+  grid-auto-rows:minmax(54px, auto);
+  grid-auto-flow:dense;
   gap:var(--gap);
-  align-items:flex-start;
-}
-.col{
-  flex:1 1 0;
-  min-width:0;
-  display:flex;
-  flex-direction:column;
-  gap:var(--gap);
+  align-items:stretch;
 }
 
 /* ===== STATE CARD ===== */
 .state{
+  min-width:0;min-height:0;
+  position:relative;
+  grid-column:span 1;
+  grid-row:span 1;
+  overflow:visible;
+}
+.state.open{grid-column:span 2;grid-row:span 3}
+.state.open-left{grid-column:-3 / span 2;grid-row:span 3}
+.state.animating{z-index:40}
+
+.bubble{
+  width:100%;height:100%;
+  display:flex;flex-direction:column;
   border-radius:var(--r);
   background:
     linear-gradient(135deg, rgba(255,255,255,.08), rgba(255,255,255,.01) 38%, rgba(255,255,255,0) 70%),
-    rgba(6,24,18,.54);
+    var(--bubble);
   border:1px solid var(--line);
   border-top-color:rgba(255,240,210,.30);
   box-shadow:var(--shadow);
   overflow:hidden;
   transition:border-color .2s, background .2s, box-shadow .2s;
-  position:relative;
 }
-.state:hover{border-color:var(--line-strong)}
-.state.open{
+.state:hover .bubble{border-color:var(--line-strong)}
+.state.open .bubble,
+.state.open-left .bubble{
   border-color:var(--line-strong);
   background:
     linear-gradient(135deg, rgba(255,255,255,.10), rgba(255,255,255,.01) 38%, rgba(255,255,255,0) 70%),
     rgba(6,24,18,.68);
 }
 
-/* --- the one-line bar --- */
+/* --- one-line bar --- */
 .line{
+  flex:none;
   display:flex;align-items:center;gap:6px;
-  padding:9px 12px;
+  padding:0 12px;
   min-height:54px;
   cursor:pointer;
   user-select:none;
@@ -211,10 +222,10 @@ button{cursor:pointer}
 }
 .line:focus-visible{outline:2px solid var(--gold);outline-offset:-2px;border-radius:var(--r)}
 .name{
-  font-weight:700;font-size:13px;
+  font-weight:700;font-size:13.5px;
   letter-spacing:.005em;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
-  min-width:0;
+  min-width:0;flex:0 1 auto;
 }
 .sep{color:var(--muted);opacity:.55;flex:none}
 .abbr{
@@ -247,50 +258,51 @@ button{cursor:pointer}
 .spk.on{background:var(--gold);color:var(--on-gold);border-color:var(--gold)}
 
 /* --- expandable body --- */
-.body{height:0;overflow:hidden}
+.body{display:none}
+.state.open .body,
+.state.keep-body .body{display:block}
+
 .inner{
   border-top:1px solid var(--line-soft);
   padding:12px 14px 14px;
+  box-sizing:border-box;
 }
 .text{
-  font-size:13px;line-height:1.62;
+  font-size:13px;line-height:1.6;
   color:var(--ink);
-  margin-bottom:12px;
+  margin-bottom:10px;
 }
-.climate{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
+.climate{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
 .chip{
-  display:flex;align-items:center;gap:8px;
-  padding:5px 10px;
+  display:inline-flex;align-items:center;gap:6px;
+  padding:5px 9px;
   border-radius:999px;
   border:1px solid var(--line);
   background:rgba(233,192,122,.07);
   font-family:'JetBrains Mono',monospace;
   font-size:10.5px;letter-spacing:.02em;
-  white-space:nowrap;overflow:hidden;
+  white-space:nowrap;
 }
 .chip .ic{font-size:12px;flex:none}
 .chip .lbl{color:var(--gold);font-weight:700;text-transform:uppercase;letter-spacing:.06em}
 .chip .mos{color:var(--muted);margin-left:auto}
 .read-row{display:flex;justify-content:flex-end}
-.spk-text{
-  display:inline-flex;align-items:center;gap:8px;
-  padding:7px 13px;
-  border-radius:999px;
+.para-spk{
+  width:32px;height:32px;padding:0;
+  border-radius:50%;
   border:1px solid var(--line);
   background:rgba(255,255,255,.05);
   color:var(--gold);
-  font-family:'JetBrains Mono',monospace;
-  font-size:10.5px;font-weight:700;
-  letter-spacing:.06em;text-transform:uppercase;
+  display:grid;place-items:center;
   transition:background .18s, border-color .18s, color .18s;
 }
-.spk-text svg{width:13px;height:13px}
-.spk-text:hover{border-color:var(--line-strong);background:rgba(233,192,122,.14);color:var(--gold-2)}
-.spk-text:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
-.spk-text.on{background:var(--gold);color:var(--on-gold);border-color:var(--gold)}
+.para-spk svg{width:14px;height:14px}
+.para-spk:hover{border-color:var(--line-strong);background:rgba(233,192,122,.14);color:var(--gold-2)}
+.para-spk:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.para-spk.on{background:var(--gold);color:var(--on-gold);border-color:var(--gold)}
 
 /* ===== RESPONSIVE ===== */
-@media(max-width:600px){
+@media(max-width:640px){
   .shell{padding:10px;gap:10px}
   .header{top:10px;padding:8px 10px;grid-template-columns:38px 1fr 38px}
   .home,.header .spacer{width:36px;height:36px}
@@ -298,13 +310,17 @@ button{cursor:pointer}
   .search{height:48px;padding:0 14px}
   .search input{font-size:14px}
   .count{display:none}
-  .line{padding:9px 10px;min-height:50px;gap:5px}
-  .name{font-size:12.5px}
-  .time,.abbr{font-size:10px}
-  .spk{width:24px;height:24px}
+  .line{padding:0 9px;min-height:50px;gap:5px}
+  .name{font-size:12px}
+  .time,.abbr{font-size:9.5px}
+  .spk{width:23px;height:23px}
+  .spk svg{width:12px;height:12px}
+  .inner{padding:10px 11px 12px}
+  .text{font-size:12.5px}
+  .chip{font-size:10px;padding:4px 8px}
 }
 @media(prefers-reduced-motion:reduce){
-  .home,.state,.spk,.spk-text,.search,.line{transition:none}
+  .home,.state,.spk,.para-spk,.search,.line,.bubble{transition:none}
 }
 </style>
 </head>
@@ -353,7 +369,7 @@ button{cursor:pointer}
 const SPK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6"/><path d="M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>';
 const STOP = '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>';
 
-/* ===== DATA: 50 states ===== */
+/* ===== DATA ===== */
 const STATES = [
   {name:'Alabama', abbr:'AL', tz:'America/Chicago',
    text:'Alabama sits in the Deep South, known for the Civil Rights Trail, Gulf Coast beaches, and a warm, humid climate. Major industries include aerospace, manufacturing, and agriculture.',
@@ -508,28 +524,26 @@ const STATES = [
 ];
 
 /* ===== REFS ===== */
-const grid   = document.getElementById('grid');
-const input  = document.getElementById('search');
-const countEl= document.getElementById('count');
-const emptyEl= document.getElementById('empty');
+const grid = document.getElementById('grid');
+const input = document.getElementById('search');
+const countEl = document.getElementById('count');
+const emptyEl = document.getElementById('empty');
 
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const cards = [];
+let activeBtn = null;
+let hoverLockUntil = 0;
+let cols = 0;
 
 /* ===== SPEECH ===== */
-let activeBtn = null;
-
 function stopSpeech(){
   if ('speechSynthesis' in window) speechSynthesis.cancel();
   if (activeBtn){
     activeBtn.classList.remove('on');
-    restoreBtn(activeBtn);
+    activeBtn.innerHTML = SPK;
+    if (activeBtn.dataset.label) activeBtn.setAttribute('aria-label', activeBtn.dataset.label);
     activeBtn = null;
   }
-}
-function restoreBtn(btn){
-  if (btn.classList.contains('name-spk')) btn.innerHTML = SPK;
-  else btn.innerHTML = SPK + '<span>Read aloud</span>';
 }
 function speak(text, btn){
   if (!('speechSynthesis' in window)) return;
@@ -537,12 +551,13 @@ function speak(text, btn){
   stopSpeech();
   activeBtn = btn;
   btn.classList.add('on');
-  btn.innerHTML = STOP + (btn.classList.contains('name-spk') ? '' : '<span>Stop</span>');
+  btn.innerHTML = STOP;
+  btn.setAttribute('aria-label', 'Stop');
   const u = new SpeechSynthesisUtterance(text);
   u.lang = 'en-US';
   u.rate = 1.02;
-  u.onend  = () => { if (activeBtn === btn) stopSpeech(); };
-  u.onerror= () => { if (activeBtn === btn) stopSpeech(); };
+  u.onend = () => { if (activeBtn === btn) stopSpeech(); };
+  u.onerror = () => { if (activeBtn === btn) stopSpeech(); };
   speechSynthesis.cancel();
   setTimeout(() => speechSynthesis.speak(u), 40);
 }
@@ -565,26 +580,175 @@ function updateTimes(){
   cards.forEach(c => { c.timeEl.textContent = fmtTime(c.s.tz); });
 }
 
-/* ===== CARD BUILD ===== */
+/* ===== LAYOUT HELPERS ===== */
+function getCols(){
+  const w = innerWidth;
+  if (w >= 1180) return 5;
+  if (w >= 920) return 4;
+  if (w >= 640) return 3;
+  return 2;
+}
+function applyCols(){
+  const n = getCols();
+  if (n === cols) return;
+  finishAllAnims();
+  cols = n;
+  grid.style.setProperty('--cols', n);
+}
+function isRightEdge(el){
+  const r = el.getBoundingClientRect();
+  const g = grid.getBoundingClientRect();
+  return Math.abs(r.right - g.right) < 8;
+}
+
+/* ===== FLIP / ANIMATION ===== */
+function finishAllAnims(){
+  cards.forEach(c => {
+    if (c.animMove){ try{ c.animMove.cancel(); }catch{} c.animMove = null; }
+    if (c.animBubble){ try{ c.animBubble.cancel(); }catch{} c.animBubble = null; }
+    c.el.classList.remove('animating');
+    c.el.style.transform = '';
+    c.bubble.style.width = '';
+    c.bubble.style.height = '';
+    c.inner.style.width = '';
+    if (!c.open) c.el.classList.remove('keep-body');
+  });
+}
+
+function captureRects(){
+  const m = new Map();
+  cards.forEach(c => {
+    if (c.s.hidden) return;
+    const r = c.el.getBoundingClientRect();
+    m.set(c, { l: r.left, t: r.top, w: r.width, h: r.height });
+  });
+  return m;
+}
+
+function animateFlip(toggled, oldRects, newRects, opening){
+  const dur = REDUCED ? 0 : (opening ? 620 : 380);
+  const ease = opening
+    ? 'cubic-bezier(.32,1.12,.55,1)'
+    : 'cubic-bezier(.4,0,.2,1)';
+
+  cards.forEach(c => {
+    if (c.s.hidden) return;
+    const a = oldRects.get(c);
+    const b = newRects.get(c);
+    if (!a || !b) return;
+    const dx = a.l - b.l;
+    const dy = a.t - b.t;
+    const moved = Math.abs(dx) > .5 || Math.abs(dy) > .5;
+
+    if (c === toggled){
+      if (dur === 0){
+        c.el.classList.remove('keep-body');
+        return;
+      }
+      const bubble = c.bubble;
+      const innerW = (opening ? b.w : a.w) - 2;
+      c.inner.style.width = innerW + 'px';
+      bubble.style.width = a.w + 'px';
+      bubble.style.height = a.h + 'px';
+      c.el.classList.add('animating');
+
+      if (moved){
+        c.animMove = c.el.animate([
+          { transform: `translate(${dx}px, ${dy}px)` },
+          { transform: 'translate(0px, 0px)' }
+        ], { duration: dur, easing: ease });
+      }
+
+      const startW = a.w, startH = a.h, endW = b.w, endH = b.h;
+      let kf;
+      if (opening){
+        kf = [
+          { width: startW + 'px', height: startH + 'px' },
+          { width: (endW * 1.035) + 'px', height: (endH * 1.06) + 'px', offset: .72 },
+          { width: endW + 'px', height: endH + 'px' }
+        ];
+      } else {
+        kf = [
+          { width: startW + 'px', height: startH + 'px' },
+          { width: endW + 'px', height: endH + 'px' }
+        ];
+      }
+
+      c.animBubble = bubble.animate(kf, { duration: dur, easing: ease });
+      c.animBubble.onfinish = () => {
+        c.animBubble = null;
+        bubble.style.width = '';
+        bubble.style.height = '';
+        c.inner.style.width = '';
+        c.el.classList.remove('animating');
+        if (!c.open) c.el.classList.remove('keep-body');
+        if (c.animMove){ try{ c.animMove.cancel(); }catch{} c.animMove = null; }
+        c.el.style.transform = '';
+      };
+    } else if (moved && dur > 0){
+      if (c.animMove){ try{ c.animMove.cancel(); }catch{} }
+      c.animMove = c.el.animate([
+        { transform: `translate(${dx}px, ${dy}px)` },
+        { transform: 'translate(0px, 0px)' }
+      ], { duration: dur, easing: ease });
+      c.animMove.onfinish = () => { c.animMove = null; };
+    }
+  });
+}
+
+/* ===== OPEN / CLOSE ===== */
+function setOpen(card, want, source){
+  if (card.open === want) return;
+  finishAllAnims();
+  const old = captureRects();
+
+  if (want){
+    const right = isRightEdge(card.el);
+    card.el.classList.toggle('open-left', right);
+    card.el.classList.add('open');
+  } else {
+    card.el.classList.add('keep-body');
+    card.el.classList.remove('open', 'open-left');
+  }
+
+  card.open = want;
+  card.line.setAttribute('aria-expanded', String(want));
+  card.body.inert = !want;
+  card.body.setAttribute('aria-hidden', String(!want));
+  if (!want && activeBtn && card.el.contains(activeBtn)) stopSpeech();
+
+  void grid.offsetHeight;
+  const now = captureRects();
+  animateFlip(card, old, now, want);
+
+  hoverLockUntil = Date.now() + (want ? 680 : 440);
+}
+
+/* ===== BUILD CARD ===== */
 function buildCard(s){
   const el = document.createElement('article');
   el.className = 'state';
 
+  const bubble = document.createElement('div');
+  bubble.className = 'bubble';
+
   const line = document.createElement('div');
   line.className = 'line';
-  line.setAttribute('role','button');
-  line.setAttribute('tabindex','0');
-  line.setAttribute('aria-expanded','false');
+  line.setAttribute('role', 'button');
+  line.setAttribute('tabindex', '0');
+  line.setAttribute('aria-expanded', 'false');
   line.innerHTML =
     `<span class="name" title="${s.name}">${s.name}</span>` +
     `<span class="sep">–</span>` +
     `<span class="abbr">${s.abbr}</span>` +
     `<span class="time"></span>` +
-    `<button class="spk name-spk" type="button" aria-label="Pronounce ${s.name}">${SPK}</button>`;
+    `<button class="spk name-spk" type="button" aria-label="Pronounce ${s.name}" data-label="Pronounce ${s.name}">${SPK}</button>`;
+  const nameBtn = line.querySelector('.name-spk');
 
   const body = document.createElement('div');
   body.className = 'body';
   body.inert = true;
+  body.setAttribute('aria-hidden', 'true');
 
   const inner = document.createElement('div');
   inner.className = 'inner';
@@ -607,174 +771,132 @@ function buildCard(s){
 
   const readRow = document.createElement('div');
   readRow.className = 'read-row';
-  const readBtn = document.createElement('button');
-  readBtn.type = 'button';
-  readBtn.className = 'spk-text';
-  readBtn.innerHTML = SPK + '<span>Read aloud</span>';
-  readRow.appendChild(readBtn);
+  const paraBtn = document.createElement('button');
+  paraBtn.type = 'button';
+  paraBtn.className = 'para-spk';
+  paraBtn.setAttribute('aria-label', `Read paragraph about ${s.name}`);
+  paraBtn.dataset.label = `Read paragraph about ${s.name}`;
+  paraBtn.innerHTML = SPK;
+  readRow.appendChild(paraBtn);
 
   inner.append(p, climate, readRow);
   body.appendChild(inner);
-  el.append(line, body);
+  bubble.append(line, body);
+  el.appendChild(bubble);
 
   const card = {
-    s, el, line, body, inner, readBtn,
-    nameBtn: line.querySelector('.name-spk'),
-    timeEl : line.querySelector('.time'),
-    pinned:false, hovered:false, open:false,
-    anim:null, closeT:0
+    s, el, bubble, line, body, inner, nameBtn, paraBtn,
+    timeEl: line.querySelector('.time'),
+    pinned: false,
+    hovered: false,
+    hoverOpen: false,
+    open: false,
+    animMove: null,
+    animBubble: null,
+    hoverT: 0,
+    closeT: 0
   };
 
-  /* --- click toggles pinned --- */
+  /* --- click: toggle pinned --- */
   line.addEventListener('click', e => {
     if (e.target.closest('.spk')) return;
     card.pinned = !card.pinned;
-    update(card);
+    if (card.pinned){
+      card.hoverOpen = false;
+      setOpen(card, true, 'click');
+    } else {
+      if (card.hovered){
+        card.hoverOpen = true;
+        setOpen(card, true, 'click');
+      } else {
+        card.hoverOpen = false;
+        setOpen(card, false, 'click');
+      }
+    }
   });
   line.addEventListener('keydown', e => {
     if (e.target.closest('.spk')) return;
     if (e.key === 'Enter' || e.key === ' '){
       e.preventDefault();
-      card.pinned = !card.pinned;
-      update(card);
+      line.click();
     }
   });
 
-  /* --- hover opens temporarily (pointer devices only) --- */
+  /* --- hover: temporary open, with delay + lock to avoid reflow churn --- */
+  function scheduleHoverOpen(delay){
+    clearTimeout(card.hoverT);
+    card.hoverT = setTimeout(() => {
+      if (!card.hovered || card.pinned) return;
+      const wait = hoverLockUntil - Date.now();
+      if (wait > 0){ scheduleHoverOpen(wait + 40); return; }
+      card.hoverOpen = true;
+      setOpen(card, true, 'hover');
+    }, delay);
+  }
   el.addEventListener('pointerenter', e => {
     if (e.pointerType === 'touch') return;
-    clearTimeout(card.closeT);
     card.hovered = true;
-    update(card);
+    clearTimeout(card.closeT);
+    if (card.pinned) return;
+    scheduleHoverOpen(280);
   });
-  el.addEventListener('pointerleave', e => {
+  const onLeave = e => {
     if (e.pointerType === 'touch') return;
     card.hovered = false;
+    clearTimeout(card.hoverT);
     clearTimeout(card.closeT);
-    card.closeT = setTimeout(() => update(card), 90);
-  });
+    card.closeT = setTimeout(() => {
+      if (card.hovered) return;
+      if (card.hoverOpen){
+        card.hoverOpen = false;
+        if (!card.pinned) setOpen(card, false, 'hover');
+      }
+    }, 160);
+  };
+  el.addEventListener('pointerleave', onLeave);
+  el.addEventListener('pointercancel', onLeave);
 
   /* --- speakers --- */
-  card.nameBtn.addEventListener('click', e => {
+  nameBtn.addEventListener('click', e => {
     e.stopPropagation();
-    speak(s.name, card.nameBtn);
+    speak(s.name, nameBtn);
   });
-  readBtn.addEventListener('click', e => {
+  paraBtn.addEventListener('click', e => {
     e.stopPropagation();
-    speak(s.text, card.readBtn);
+    speak(s.text, paraBtn);
   });
 
   return card;
 }
 
-/* ===== OPEN / CLOSE with spring overshoot ===== */
-function update(card){
-  const want = card.pinned || card.hovered;
-  if (want === card.open) return;
-  card.open = want;
-  card.line.setAttribute('aria-expanded', String(want));
-  card.body.inert = !want;
-
-  const body = card.body;
-
-  if (card.anim){
-    try { card.anim.cancel(); } catch {}
-    card.anim = null;
-  }
-
-  if (REDUCED){
-    body.style.height = want ? 'auto' : '0px';
-    return;
-  }
-
-  if (want){
-    body.style.height = 'auto';
-    const h = body.offsetHeight;
-    body.style.height = '0px';
-    void body.offsetHeight;
-    const a = body.animate([
-      { height: '0px' },
-      { height: Math.round(h * 1.12) + 'px', offset: .60 },
-      { height: Math.round(h * 0.97) + 'px', offset: .82 },
-      { height: h + 'px', offset: 1 }
-    ], { duration: 440, easing: 'cubic-bezier(.25,.8,.25,1)' });
-    card.anim = a;
-    a.onfinish = () => { card.anim = null; body.style.height = 'auto'; };
-  } else {
-    const h = body.offsetHeight;
-    body.style.height = h + 'px';
-    void body.offsetHeight;
-    const a = body.animate([
-      { height: h + 'px' },
-      { height: '0px' }
-    ], { duration: 260, easing: 'cubic-bezier(.4,0,.2,1)' });
-    card.anim = a;
-    a.onfinish = () => { card.anim = null; body.style.height = '0px'; };
-  }
-}
-
-/* ===== COLUMN LAYOUT (true per-column masonry) ===== */
-function getCols(){
-  const w = innerWidth;
-  if (w >= 1700) return 10;
-  if (w >= 1400) return 9;
-  if (w >= 1080) return 8;
-  if (w >= 820)  return 6;
-  if (w >= 560)  return 4;
-  return 2;
-}
-
-function finishAnims(){
-  cards.forEach(c => {
-    if (c.anim){
-      try { c.anim.finish(); } catch {}
-      c.anim = null;
-    }
-  });
-}
-
-let curCols = 0;
-function layout(){
-  finishAnims();
-  const n = getCols();
-  curCols = n;
-
-  grid.innerHTML = '';
-  const cols = [];
-  for (let i = 0; i < n; i++){
-    const c = document.createElement('div');
-    c.className = 'col';
-    grid.appendChild(c);
-    cols.push(c);
-  }
-
-  const visible = cards.filter(c => !c.s.hidden);
-  visible.forEach((c, i) => cols[i % n].appendChild(c.el));
-}
-
-/* ===== FILTER ===== */
-function applyFilter(){
-  const q = input.value.trim().toLowerCase();
-  cards.forEach(c => {
-    c.s.hidden = !!q && !(
-      c.s.name.toLowerCase().includes(q) ||
-      c.s.abbr.toLowerCase().includes(q)
-    );
-  });
-  layout();
-  updateCount();
-}
-
+/* ===== FILTER / COUNT ===== */
 function updateCount(){
   const n = cards.filter(c => !c.s.hidden).length;
   countEl.textContent = n === cards.length ? `${n} states` : `${n} of ${cards.length}`;
   emptyEl.hidden = n > 0;
 }
+function applyFilter(){
+  finishAllAnims();
+  const q = input.value.trim().toLowerCase();
+  cards.forEach(c => {
+    const match = !q ||
+      c.s.name.toLowerCase().includes(q) ||
+      c.s.abbr.toLowerCase().includes(q);
+    c.s.hidden = !match;
+    c.el.hidden = !match;
+    if (!match && activeBtn && c.el.contains(activeBtn)) stopSpeech();
+  });
+  updateCount();
+}
 
 /* ===== INIT ===== */
-STATES.forEach(s => cards.push(buildCard(s)));
+STATES.forEach(s => {
+  const c = buildCard(s);
+  cards.push(c);
+  grid.appendChild(c.el);
+});
 
-layout();
+applyCols();
 updateTimes();
 updateCount();
 
@@ -785,16 +907,12 @@ document.addEventListener('visibilitychange', () => {
   if (!document.hidden) updateTimes();
 });
 
-/* resize: only relayout when the column count actually changes */
 let resizeT;
 addEventListener('resize', () => {
   clearTimeout(resizeT);
-  resizeT = setTimeout(() => {
-    if (getCols() !== curCols) layout();
-  }, 120);
+  resizeT = setTimeout(applyCols, 120);
 });
 
-/* keyboard shortcuts */
 addEventListener('keydown', e => {
   if (e.key === '/' && document.activeElement !== input){
     e.preventDefault();
