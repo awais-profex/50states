@@ -245,3 +245,567 @@ button{cursor:pointer}
 .spk:hover{border-color:var(--line-strong);background:rgba(233,192,122,.14);color:var(--gold-2)}
 .spk:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .spk.on{background:var(--gold);color:var(--on-gold);border-color:var(--gold)}
+
+/* --- expandable body --- */
+.body{height:0;overflow:hidden}
+.inner{
+  border-top:1px solid var(--line-soft);
+  padding:12px 14px 14px;
+}
+.text{
+  font-size:13px;line-height:1.62;
+  color:var(--ink);
+  margin-bottom:12px;
+}
+.climate{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
+.chip{
+  display:flex;align-items:center;gap:8px;
+  padding:5px 10px;
+  border-radius:999px;
+  border:1px solid var(--line);
+  background:rgba(233,192,122,.07);
+  font-family:'JetBrains Mono',monospace;
+  font-size:10.5px;letter-spacing:.02em;
+  white-space:nowrap;overflow:hidden;
+}
+.chip .ic{font-size:12px;flex:none}
+.chip .lbl{color:var(--gold);font-weight:700;text-transform:uppercase;letter-spacing:.06em}
+.chip .mos{color:var(--muted);margin-left:auto}
+.read-row{display:flex;justify-content:flex-end}
+.spk-text{
+  display:inline-flex;align-items:center;gap:8px;
+  padding:7px 13px;
+  border-radius:999px;
+  border:1px solid var(--line);
+  background:rgba(255,255,255,.05);
+  color:var(--gold);
+  font-family:'JetBrains Mono',monospace;
+  font-size:10.5px;font-weight:700;
+  letter-spacing:.06em;text-transform:uppercase;
+  transition:background .18s, border-color .18s, color .18s;
+}
+.spk-text svg{width:13px;height:13px}
+.spk-text:hover{border-color:var(--line-strong);background:rgba(233,192,122,.14);color:var(--gold-2)}
+.spk-text:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.spk-text.on{background:var(--gold);color:var(--on-gold);border-color:var(--gold)}
+
+/* ===== RESPONSIVE ===== */
+@media(max-width:600px){
+  .shell{padding:10px;gap:10px}
+  .header{top:10px;padding:8px 10px;grid-template-columns:38px 1fr 38px}
+  .home,.header .spacer{width:36px;height:36px}
+  .titles h1{font-size:1.02rem}
+  .search{height:48px;padding:0 14px}
+  .search input{font-size:14px}
+  .count{display:none}
+  .line{padding:9px 10px;min-height:50px;gap:5px}
+  .name{font-size:12.5px}
+  .time,.abbr{font-size:10px}
+  .spk{width:24px;height:24px}
+}
+@media(prefers-reduced-motion:reduce){
+  .home,.state,.spk,.spk-text,.search,.line{transition:none}
+}
+</style>
+</head>
+<body>
+
+<div class="bg" aria-hidden="true"></div>
+
+<div class="shell">
+
+  <header class="header">
+    <!-- TODO: replace about:blank with your home page link -->
+    <a class="home" href="about:blank" aria-label="Home" title="Home">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 11.5 12 4l9 7.5"/>
+        <path d="M5.5 10v9.5h13V10"/>
+        <path d="M10 19.5v-5h4v5"/>
+      </svg>
+    </a>
+    <div class="titles">
+      <h1>US States Information</h1>
+      <p>by Awais</p>
+    </div>
+    <div class="spacer" aria-hidden="true"></div>
+  </header>
+
+  <div class="search-wrap">
+    <div class="search">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+        <circle cx="11" cy="11" r="7"/>
+        <path d="M20 20l-3.5-3.5"/>
+      </svg>
+      <input id="search" type="search" autocomplete="off" spellcheck="false"
+             placeholder="Search states or abbreviations…" aria-label="Search states">
+      <span class="count" id="count">50 states</span>
+    </div>
+  </div>
+
+  <p class="empty" id="empty" hidden>No states match that search. Try a shorter word.</p>
+
+  <main class="grid" id="grid" aria-label="US states"></main>
+
+</div>
+
+<script>
+/* ===== ICONS ===== */
+const SPK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6"/><path d="M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>';
+const STOP = '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>';
+
+/* ===== DATA: 50 states ===== */
+const STATES = [
+  {name:'Alabama', abbr:'AL', tz:'America/Chicago',
+   text:'Alabama sits in the Deep South, known for the Civil Rights Trail, Gulf Coast beaches, and a warm, humid climate. Major industries include aerospace, manufacturing, and agriculture.',
+   climate:[['❄','Cold','Dec–Feb'],['🌤','Mild','Mar–May'],['☀','Hot','Jun–Aug'],['🍂','Cool','Sep–Nov']]},
+  {name:'Alaska', abbr:'AK', tz:'America/Anchorage',
+   text:'Alaska is the largest U.S. state by area, with vast wilderness, oil, fishing, and tourism. Its climate ranges from maritime in the south to Arctic in the north.',
+   climate:[['❄','Frigid','Nov–Mar'],['🌤','Cool','Apr–May'],['☀','Mild','Jun–Aug'],['🍂','Cold','Sep–Oct']]},
+  {name:'Arizona', abbr:'AZ', tz:'America/Phoenix',
+   text:'Arizona is in the Southwest, famous for the Grand Canyon, desert landscapes, and year-round sun. It does not observe daylight saving time.',
+   climate:[['🌤','Mild','Dec–Feb'],['☀','Hot','Mar–May'],['☀','Very Hot','Jun–Aug'],['☀','Hot','Sep–Nov']]},
+  {name:'Arkansas', abbr:'AR', tz:'America/Chicago',
+   text:'Arkansas is in the South Central region, known for the Ozark Mountains, rice and poultry farming, and hot, humid summers.',
+   climate:[['❄','Cold','Dec–Feb'],['🌤','Mild','Mar–May'],['☀','Hot','Jun–Aug'],['🍂','Cool','Sep–Nov']]},
+  {name:'California', abbr:'CA', tz:'America/Los_Angeles',
+   text:'California is the most populous state, home to Los Angeles, San Francisco, Silicon Valley, and a diverse climate from coastal fog to desert heat.',
+   climate:[['🌤','Mild','Dec–Feb'],['🌤','Mild','Mar–May'],['☀','Hot','Jun–Aug'],['🍂','Cool','Sep–Nov']]},
+  {name:'Colorado', abbr:'CO', tz:'America/Denver',
+   text:'Colorado is in the Mountain West, known for the Rockies, skiing, and outdoor recreation. Denver is its capital and largest city.',
+   climate:[['❄','Cold','Dec–Feb'],['🌤','Mild','Mar–May'],['☀','Warm','Jun–Aug'],['🍂','Cool','Sep–Nov']]},
+  {name:'Connecticut', abbr:'CT', tz:'America/New_York',
+   text:'Connecticut is a New England state known for its coastline, insurance industry, and proximity to New York City and Boston.',
+   climate:[['❄','Cold','Dec–Feb'],['🌤','Mild','Mar–May'],['☀','Warm','Jun–Aug'],['🍂','Cool','Sep–Nov']]},
+  {name:'Delaware', abbr:'DE', tz:'America/New_York',
+   text:'Delaware is a small Mid-Atlantic state known for its corporate-friendly laws, beaches, and as the first state to ratify the Constitution.',
+   climate:[['❄','Cold','Dec–Feb'],['🌤','Mild','Mar–May'],['☀','Warm','Jun–Aug'],['🍂','Cool','Sep–Nov']]},
+  {name:'Florida', abbr:'FL', tz:'America/New_York',
+   text:'Florida is a southeastern peninsula known for warm weather, beaches, tourism, and a large retiree population. Its panhandle is in the Central time zone.',
+   climate:[['🌤','Mild','Dec–Feb'],['🌤','Warm','Mar–May'],['☀','Hot','Jun–Aug'],['🌤','Warm','Sep–Nov']]},
+  {name:'Georgia', abbr:'GA', tz:'America/New_York',
+   text:'Georgia is in the Southeast, home to Atlanta, a major transportation and business hub, with a humid subtropical climate.',
+   climate:[['❄','Cold','Dec–Feb'],['🌤','Mild','Mar–May'],['☀','Hot','Jun–Aug'],['🍂','Cool','Sep–Nov']]},
+  {name:'Hawaii', abbr:'HI', tz:'Pacific/Honolulu',
+   text:'Hawaii is the only U.S. state made entirely of islands, known for tropical climate, tourism, and volcanic landscapes.',
+   climate:[['🌤','Mild','Dec–Feb'],['🌤','Warm','Mar–May'],['☀','Hot','Jun–Aug'],['🌤','Warm','Sep–Nov']]},
+  {name:'Idaho', abbr:'ID', tz:'America/Boise',
+   text:'Idaho is in the Northwest, known for potatoes, outdoor recreation, and the Rocky Mountains. Its northern panhandle is narrow.',
+   climate:[['❄','Cold','Dec–Feb'],['🌤','Mild','Mar–May'],['☀','Warm','Jun–Aug'],['🍂','Cool','Sep–Nov']]},
+  {name:'Illinois', abbr:'IL', tz:'America/Chicago',
+   text:'Illinois is in the Midwest, home to Chicago, and a major agricultural and transportation hub.',
+   climate:[['❄','Cold','Dec–Feb'],['🌤','Mild','Mar–May'],['☀','Warm','Jun–Aug'],['🍂','Cool','Sep–Nov']]},
+  {name:'Indiana', abbr:'IN', tz:'America/Indiana/Indianapolis',
+   text:'Indiana is a Midwestern state known for manufacturing, agriculture, and the Indianapolis 500.',
+   climate:[['❄','Cold','Dec–Feb'],['🌤','Mild','Mar–May'],['☀','Warm','Jun–Aug'],['🍂','Cool','Sep–Nov']]},
+  {name:'Iowa', abbr:'IA', tz:'America/Chicago',
+   text:'Iowa is a Midwestern state known for corn and soybean farming, with a continental climate of hot summers and cold winters.',
+   climate:[['❄','Cold','Dec–Feb'],['🌤','Mild','Mar–May'],['☀','Warm','Jun–Aug'],['🍂','Cool','Sep–Nov']]},
+  {name:'Kansas', abbr:'KS', tz:'America/Chicago',
+   text:'Kansas is in the Great Plains, known for wheat production and its central location in the contiguous U.S.',
+   climate:[['❄','Cold','Dec–Feb'],['🌤','Mild','Mar–May'],['☀','Hot','Jun–Aug'],['🍂','Cool','Sep–Nov']]},
+  {name:'Kentucky', abbr:'KY', tz:'America/New_York',
+   text:'Kentucky is in the South Central region, known for horse racing, bourbon, and the Appalachian Mountains in the east.',
+   climate:[['❄','Cold','Dec–Feb'],['🌤','Mild','Mar–May'],['☀','Warm','Jun–Aug'],['🍂','Cool','Sep–Nov']]},
+  {name:'Louisiana', abbr:'LA', tz:'America/Chicago',
+   text:'Louisiana is on the Gulf Coast, known for New Orleans, Creole and Cajun culture, and a humid subtropical climate.',
+   climate:[['🌤','Mild','Dec–Feb'],['🌤','Warm','Mar–May'],['☀','Hot','Jun–Aug'],['🌤','Warm','Sep–Nov']]},
+  {name:'Maine', abbr:'ME', tz:'America/New_York',
+   text:'Maine is the northeasternmost state, known for its rugged coastline, lobsters, and cold winters.',
+   climate:[['❄','Frigid','Dec–Feb'],['🌤','Cold','Mar–May'],['☀','Mild','Jun–Aug'],['🍂','Cool','Sep–Nov']]},
+  {name:'Maryland', abbr:'MD', tz:'America/New_York',
+   text:'Maryland is a Mid-Atlantic state surrounding the Chesapeake Bay, known for crabs, proximity to Washington D.C., and a humid climate.',
+   climate:[['❄','Cold','Dec–Feb'],['🌤','Mild','Mar–May'],['☀','Warm','Jun–Aug'],['🍂','Cool','Sep–Nov']]},
+  {name:'Massachusetts', abbr:'MA', tz:'America/New_York',
+   text:'Massachusetts is a New England state known for Boston, higher education, and maritime history.',
+   climate:[['❄','Cold','Dec–Feb'],['🌤','Mild','Mar–May'],['☀','Warm','Jun–Aug'],['🍂','Cool','Sep–Nov']]},
+  {name:'Michigan', abbr:'MI', tz:'America/Detroit',
+   text:'Michigan is in the Great Lakes region, known for automotive manufacturing and its two peninsulas.',
+   climate:[['❄','Cold','Dec–Feb'],['🌤','Mild','Mar–May'],['☀','Warm','Jun–Aug'],['🍂','Cool','Sep–Nov']]},
+  {name:'Minnesota', abbr:'MN', tz:'America/Chicago',
+   text:'Minnesota is in the Upper Midwest, known for lakes, cold winters, and a strong healthcare and retail economy.',
+   climate:[['❄','Frigid','Dec–Feb'],['🌤','Cold','Mar–May'],['☀','Warm','Jun–Aug'],['🍂','Cool','Sep–Nov']]},
+  {name:'Mississippi', abbr:'MS', tz:'America/Chicago',
+   text:'Mississippi is a Deep South state known for the blues, the Mississippi River, and a humid subtropical climate.',
+   climate:[['🌤','Mild','Dec–Feb'],['🌤','Warm','Mar–May'],['☀','Hot','Jun–Aug'],['🍂','Cool','Sep–Nov']]},
+  {name:'Missouri', abbr:'MO', tz:'America/Chicago',
+   text:'Missouri is in the Midwest, known for the Gateway Arch in St. Louis and its role as a crossroads state.',
+   climate:[['❄','Cold','Dec–Feb'],['🌤','Mild','Mar–May'],['☀','Hot','Jun–Aug'],['🍂','Cool','Sep–Nov']]},
+  {name:'Montana', abbr:'MT', tz:'America/Denver',
+   text:'Montana is a Mountain West state known for wide-open spaces, the Rockies, and a continental climate with cold winters.',
+   climate:[['❄','Frigid','Dec–Feb'],['🌤','Cold','Mar–May'],['☀','Warm','Jun–Aug'],['🍂','Cool','Sep–Nov']]},
+  {name:'Nebraska', abbr:'NE', tz:'America/Chicago',
+   text:'Nebraska is in the Great Plains, known for agriculture, cattle, and the Sandhills region.',
+   climate:[['❄','Cold','Dec–Feb'],['🌤','Mild','Mar–May'],['☀','Warm','Jun–Aug'],['🍂','Cool','Sep–Nov']]},
+  {name:'Nevada', abbr:'NV', tz:'America/Los_Angeles',
+   text:'Nevada is in the Southwest, known for Las Vegas, Reno, and desert landscapes. Most of the state is arid.',
+   climate:[['🌤','Mild','Dec–Feb'],['🌤','Mild','Mar–May'],['☀','Hot','Jun–Aug'],['🍂','Cool','Sep–Nov']]},
+  {name:'New Hampshire', abbr:'NH', tz:'America/New_York',
+   text:'New Hampshire is a New England state known for its fall foliage, mountains, and "Live Free or Die" motto.',
+   climate:[['❄','Frigid','Dec–Feb'],['🌤','Cold','Mar–May'],['☀','Mild','Jun–Aug'],['🍂','Cool','Sep–Nov']]},
+  {name:'New Jersey', abbr:'NJ', tz:'America/New_York',
+   text:'New Jersey is a Mid-Atlantic state on the Atlantic coast, known for its dense population, proximity to NYC and Philadelphia, and its beaches.',
+   climate:[['❄','Cold','Dec–Feb'],['🌤','Mild','Mar–May'],['☀','Warm','Jun–Aug'],['🍂','Cool','Sep–Nov']]},
+  {name:'New Mexico', abbr:'NM', tz:'America/Denver',
+   text:'New Mexico is in the Southwest, known for its Pueblo culture, desert landscapes, and proximity to the Mexican border.',
+   climate:[['❄','Cold','Dec–Feb'],['🌤','Mild','Mar–May'],['☀','Hot','Jun–Aug'],['🍂','Cool','Sep–Nov']]},
+  {name:'New York', abbr:'NY', tz:'America/New_York',
+   text:'New York is a Northeastern state home to New York City, the most populous city in the U.S., and diverse regions from mountains to coastline.',
+   climate:[['❄','Cold','Dec–Feb'],['🌤','Mild','Mar–May'],['☀','Warm','Jun–Aug'],['🍂','Cool','Sep–Nov']]},
+  {name:'North Carolina', abbr:'NC', tz:'America/New_York',
+   text:'North Carolina is a Southeastern state known for Research Triangle Park, the Blue Ridge Mountains, and Atlantic beaches.',
+   climate:[['❄','Cold','Dec–Feb'],['🌤','Mild','Mar–May'],['☀','Hot','Jun–Aug'],['🍂','Cool','Sep–Nov']]},
+  {name:'North Dakota', abbr:'ND', tz:'America/Chicago',
+   text:'North Dakota is in the Upper Midwest, known for agriculture, oil production, and cold winters.',
+   climate:[['❄','Frigid','Dec–Feb'],['🌤','Cold','Mar–May'],['☀','Warm','Jun–Aug'],['🍂','Cool','Sep–Nov']]},
+  {name:'Ohio', abbr:'OH', tz:'America/New_York',
+   text:'Ohio is a Midwestern state known for manufacturing, the Rock and Roll Hall of Fame, and its role as a political bellwether.',
+   climate:[['❄','Cold','Dec–Feb'],['🌤','Mild','Mar–May'],['☀','Warm','Jun–Aug'],['🍂','Cool','Sep–Nov']]},
+  {name:'Oklahoma', abbr:'OK', tz:'America/Chicago',
+   text:'Oklahoma is in the South Central region, known for oil, cattle, and its severe weather and tornado activity.',
+   climate:[['❄','Cold','Dec–Feb'],['🌤','Mild','Mar–May'],['☀','Hot','Jun–Aug'],['🍂','Cool','Sep–Nov']]},
+  {name:'Oregon', abbr:'OR', tz:'America/Los_Angeles',
+   text:'Oregon is in the Pacific Northwest, known for forests, Portland, and a wet, mild coastal climate.',
+   climate:[['❄','Cold','Dec–Feb'],['🌤','Mild','Mar–May'],['☀','Warm','Jun–Aug'],['🍂','Cool','Sep–Nov']]},
+  {name:'Pennsylvania', abbr:'PA', tz:'America/New_York',
+   text:'Pennsylvania is a Mid-Atlantic state known for Philadelphia, Pittsburgh, and its industrial history.',
+   climate:[['❄','Cold','Dec–Feb'],['🌤','Mild','Mar–May'],['☀','Warm','Jun–Aug'],['🍂','Cool','Sep–Nov']]},
+  {name:'Rhode Island', abbr:'RI', tz:'America/New_York',
+   text:'Rhode Island is the smallest U.S. state, known for its coastline, maritime history, and New England charm.',
+   climate:[['❄','Cold','Dec–Feb'],['🌤','Mild','Mar–May'],['☀','Warm','Jun–Aug'],['🍂','Cool','Sep–Nov']]},
+  {name:'South Carolina', abbr:'SC', tz:'America/New_York',
+   text:'South Carolina is a Southeastern state known for its beaches, historic Charleston, and humid subtropical climate.',
+   climate:[['🌤','Mild','Dec–Feb'],['🌤','Warm','Mar–May'],['☀','Hot','Jun–Aug'],['🍂','Cool','Sep–Nov']]},
+  {name:'South Dakota', abbr:'SD', tz:'America/Chicago',
+   text:'South Dakota is in the Great Plains, known for Mount Rushmore, the Badlands, and agriculture.',
+   climate:[['❄','Cold','Dec–Feb'],['🌤','Mild','Mar–May'],['☀','Warm','Jun–Aug'],['🍂','Cool','Sep–Nov']]},
+  {name:'Tennessee', abbr:'TN', tz:'America/Chicago',
+   text:'Tennessee is in the Southeast, known for Nashville, Memphis, country music, and its central location.',
+   climate:[['❄','Cold','Dec–Feb'],['🌤','Mild','Mar–May'],['☀','Hot','Jun–Aug'],['🍂','Cool','Sep–Nov']]},
+  {name:'Texas', abbr:'TX', tz:'America/Chicago',
+   text:'Texas is the second-largest state, known for oil, cattle, technology, and a diverse climate from arid west to humid east.',
+   climate:[['🌤','Mild','Dec–Feb'],['🌤','Warm','Mar–May'],['☀','Hot','Jun–Aug'],['🍂','Cool','Sep–Nov']]},
+  {name:'Utah', abbr:'UT', tz:'America/Denver',
+   text:'Utah is in the Mountain West, known for the Great Salt Lake, national parks, and a dry continental climate.',
+   climate:[['❄','Cold','Dec–Feb'],['🌤','Mild','Mar–May'],['☀','Hot','Jun–Aug'],['🍂','Cool','Sep–Nov']]},
+  {name:'Vermont', abbr:'VT', tz:'America/New_York',
+   text:'Vermont is a New England state known for maple syrup, dairy farming, and its fall foliage.',
+   climate:[['❄','Frigid','Dec–Feb'],['🌤','Cold','Mar–May'],['☀','Mild','Jun–Aug'],['🍂','Cool','Sep–Nov']]},
+  {name:'Virginia', abbr:'VA', tz:'America/New_York',
+   text:'Virginia is in the Mid-Atlantic, known for its history, proximity to Washington D.C., and diverse geography from coast to mountains.',
+   climate:[['❄','Cold','Dec–Feb'],['🌤','Mild','Mar–May'],['☀','Warm','Jun–Aug'],['🍂','Cool','Sep–Nov']]},
+  {name:'Washington', abbr:'WA', tz:'America/Los_Angeles',
+   text:'Washington is in the Pacific Northwest, known for tech, coffee culture, and a wet, mild coastal climate.',
+   climate:[['❄','Cold','Dec–Feb'],['🌤','Mild','Mar–May'],['☀','Warm','Jun–Aug'],['🍂','Cool','Sep–Nov']]},
+  {name:'West Virginia', abbr:'WV', tz:'America/New_York',
+   text:'West Virginia is an Appalachian state known for its mountains, coal history, and outdoor recreation.',
+   climate:[['❄','Cold','Dec–Feb'],['🌤','Mild','Mar–May'],['☀','Warm','Jun–Aug'],['🍂','Cool','Sep–Nov']]},
+  {name:'Wisconsin', abbr:'WI', tz:'America/Chicago',
+   text:'Wisconsin is in the Upper Midwest, known for dairy farming, cheese, and cold winters.',
+   climate:[['❄','Frigid','Dec–Feb'],['🌤','Cold','Mar–May'],['☀','Warm','Jun–Aug'],['🍂','Cool','Sep–Nov']]},
+  {name:'Wyoming', abbr:'WY', tz:'America/Denver',
+   text:'Wyoming is a Mountain West state, the least populous, known for Yellowstone and wide-open spaces.',
+   climate:[['❄','Cold','Dec–Feb'],['🌤','Mild','Mar–May'],['☀','Warm','Jun–Aug'],['🍂','Cool','Sep–Nov']]}
+];
+
+/* ===== REFS ===== */
+const grid   = document.getElementById('grid');
+const input  = document.getElementById('search');
+const countEl= document.getElementById('count');
+const emptyEl= document.getElementById('empty');
+
+const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const cards = [];
+
+/* ===== SPEECH ===== */
+let activeBtn = null;
+
+function stopSpeech(){
+  if ('speechSynthesis' in window) speechSynthesis.cancel();
+  if (activeBtn){
+    activeBtn.classList.remove('on');
+    restoreBtn(activeBtn);
+    activeBtn = null;
+  }
+}
+function restoreBtn(btn){
+  if (btn.classList.contains('name-spk')) btn.innerHTML = SPK;
+  else btn.innerHTML = SPK + '<span>Read aloud</span>';
+}
+function speak(text, btn){
+  if (!('speechSynthesis' in window)) return;
+  if (activeBtn === btn){ stopSpeech(); return; }
+  stopSpeech();
+  activeBtn = btn;
+  btn.classList.add('on');
+  btn.innerHTML = STOP + (btn.classList.contains('name-spk') ? '' : '<span>Stop</span>');
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = 'en-US';
+  u.rate = 1.02;
+  u.onend  = () => { if (activeBtn === btn) stopSpeech(); };
+  u.onerror= () => { if (activeBtn === btn) stopSpeech(); };
+  speechSynthesis.cancel();
+  setTimeout(() => speechSynthesis.speak(u), 40);
+}
+
+/* ===== TIME ===== */
+const fmtCache = new Map();
+function fmtTime(tz){
+  let f = fmtCache.get(tz);
+  if (!f){
+    try{
+      f = new Intl.DateTimeFormat('en-US', {
+        timeZone: tz, hour: 'numeric', minute: '2-digit'
+      });
+    } catch { f = null; }
+    fmtCache.set(tz, f);
+  }
+  return f ? f.format(new Date()) : '--:--';
+}
+function updateTimes(){
+  cards.forEach(c => { c.timeEl.textContent = fmtTime(c.s.tz); });
+}
+
+/* ===== CARD BUILD ===== */
+function buildCard(s){
+  const el = document.createElement('article');
+  el.className = 'state';
+
+  const line = document.createElement('div');
+  line.className = 'line';
+  line.setAttribute('role','button');
+  line.setAttribute('tabindex','0');
+  line.setAttribute('aria-expanded','false');
+  line.innerHTML =
+    `<span class="name" title="${s.name}">${s.name}</span>` +
+    `<span class="sep">–</span>` +
+    `<span class="abbr">${s.abbr}</span>` +
+    `<span class="time"></span>` +
+    `<button class="spk name-spk" type="button" aria-label="Pronounce ${s.name}">${SPK}</button>`;
+
+  const body = document.createElement('div');
+  body.className = 'body';
+  body.inert = true;
+
+  const inner = document.createElement('div');
+  inner.className = 'inner';
+
+  const p = document.createElement('p');
+  p.className = 'text';
+  p.textContent = s.text;
+
+  const climate = document.createElement('div');
+  climate.className = 'climate';
+  s.climate.forEach(([ic, label, months]) => {
+    const chip = document.createElement('span');
+    chip.className = 'chip';
+    chip.innerHTML =
+      `<span class="ic">${ic}</span>` +
+      `<span class="lbl">${label}</span>` +
+      `<span class="mos">${months}</span>`;
+    climate.appendChild(chip);
+  });
+
+  const readRow = document.createElement('div');
+  readRow.className = 'read-row';
+  const readBtn = document.createElement('button');
+  readBtn.type = 'button';
+  readBtn.className = 'spk-text';
+  readBtn.innerHTML = SPK + '<span>Read aloud</span>';
+  readRow.appendChild(readBtn);
+
+  inner.append(p, climate, readRow);
+  body.appendChild(inner);
+  el.append(line, body);
+
+  const card = {
+    s, el, line, body, inner, readBtn,
+    nameBtn: line.querySelector('.name-spk'),
+    timeEl : line.querySelector('.time'),
+    pinned:false, hovered:false, open:false,
+    anim:null, closeT:0
+  };
+
+  /* --- click toggles pinned --- */
+  line.addEventListener('click', e => {
+    if (e.target.closest('.spk')) return;
+    card.pinned = !card.pinned;
+    update(card);
+  });
+  line.addEventListener('keydown', e => {
+    if (e.target.closest('.spk')) return;
+    if (e.key === 'Enter' || e.key === ' '){
+      e.preventDefault();
+      card.pinned = !card.pinned;
+      update(card);
+    }
+  });
+
+  /* --- hover opens temporarily (pointer devices only) --- */
+  el.addEventListener('pointerenter', e => {
+    if (e.pointerType === 'touch') return;
+    clearTimeout(card.closeT);
+    card.hovered = true;
+    update(card);
+  });
+  el.addEventListener('pointerleave', e => {
+    if (e.pointerType === 'touch') return;
+    card.hovered = false;
+    clearTimeout(card.closeT);
+    card.closeT = setTimeout(() => update(card), 90);
+  });
+
+  /* --- speakers --- */
+  card.nameBtn.addEventListener('click', e => {
+    e.stopPropagation();
+    speak(s.name, card.nameBtn);
+  });
+  readBtn.addEventListener('click', e => {
+    e.stopPropagation();
+    speak(s.text, card.readBtn);
+  });
+
+  return card;
+}
+
+/* ===== OPEN / CLOSE with spring overshoot ===== */
+function update(card){
+  const want = card.pinned || card.hovered;
+  if (want === card.open) return;
+  card.open = want;
+  card.line.setAttribute('aria-expanded', String(want));
+  card.body.inert = !want;
+
+  const body = card.body;
+
+  if (card.anim){
+    try { card.anim.cancel(); } catch {}
+    card.anim = null;
+  }
+
+  if (REDUCED){
+    body.style.height = want ? 'auto' : '0px';
+    return;
+  }
+
+  if (want){
+    body.style.height = 'auto';
+    const h = body.offsetHeight;
+    body.style.height = '0px';
+    void body.offsetHeight;
+    const a = body.animate([
+      { height: '0px' },
+      { height: Math.round(h * 1.12) + 'px', offset: .60 },
+      { height: Math.round(h * 0.97) + 'px', offset: .82 },
+      { height: h + 'px', offset: 1 }
+    ], { duration: 440, easing: 'cubic-bezier(.25,.8,.25,1)' });
+    card.anim = a;
+    a.onfinish = () => { card.anim = null; body.style.height = 'auto'; };
+  } else {
+    const h = body.offsetHeight;
+    body.style.height = h + 'px';
+    void body.offsetHeight;
+    const a = body.animate([
+      { height: h + 'px' },
+      { height: '0px' }
+    ], { duration: 260, easing: 'cubic-bezier(.4,0,.2,1)' });
+    card.anim = a;
+    a.onfinish = () => { card.anim = null; body.style.height = '0px'; };
+  }
+}
+
+/* ===== COLUMN LAYOUT (true per-column masonry) ===== */
+function getCols(){
+  const w = innerWidth;
+  if (w >= 1700) return 10;
+  if (w >= 1400) return 9;
+  if (w >= 1080) return 8;
+  if (w >= 820)  return 6;
+  if (w >= 560)  return 4;
+  return 2;
+}
+
+function finishAnims(){
+  cards.forEach(c => {
+    if (c.anim){
+      try { c.anim.finish(); } catch {}
+      c.anim = null;
+    }
+  });
+}
+
+let curCols = 0;
+function layout(){
+  finishAnims();
+  const n = getCols();
+  curCols = n;
+
+  grid.innerHTML = '';
+  const cols = [];
+  for (let i = 0; i < n; i++){
+    const c = document.createElement('div');
+    c.className = 'col';
+    grid.appendChild(c);
+    cols.push(c);
+  }
+
+  const visible = cards.filter(c => !c.s.hidden);
+  visible.forEach((c, i) => cols[i % n].appendChild(c.el));
+}
+
+/* ===== FILTER ===== */
+function applyFilter(){
+  const q = input.value.trim().toLowerCase();
+  cards.forEach(c => {
+    c.s.hidden = !!q && !(
+      c.s.name.toLowerCase().includes(q) ||
+      c.s.abbr.toLowerCase().includes(q)
+    );
+  });
+  layout();
+  updateCount();
+}
+
+function updateCount(){
+  const n = cards.filter(c => !c.s.hidden).length;
+  countEl.textContent = n === cards.length ? `${n} states` : `${n} of ${cards.length}`;
+  emptyEl.hidden = n > 0;
+}
+
+/* ===== INIT ===== */
+STATES.forEach(s => cards.push(buildCard(s)));
+
+layout();
+updateTimes();
+updateCount();
+
+input.addEventListener('input', applyFilter);
+
+setInterval(updateTimes, 15000);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) updateTimes();
+});
+
+/* resize: only relayout when the column count actually changes */
+let resizeT;
+addEventListener('resize', () => {
+  clearTimeout(resizeT);
+  resizeT = setTimeout(() => {
+    if (getCols() !== curCols) layout();
+  }, 120);
+});
+
+/* keyboard shortcuts */
+addEventListener('keydown', e => {
+  if (e.key === '/' && document.activeElement !== input){
+    e.preventDefault();
+    input.focus();
+  }
+  if (e.key === 'Escape' && document.activeElement === input){
+    input.value = '';
+    applyFilter();
+    input.blur();
+  }
+});
+</script>
+</body>
+</html>
