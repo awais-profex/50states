@@ -790,6 +790,7 @@ function buildCard(s){
     pinned: false,
     hovered: false,
     hoverOpen: false,
+    pointerMoved: false,
     open: false,
     animMove: null,
     animBubble: null,
@@ -830,23 +831,37 @@ function buildCard(s){
       const wait = hoverLockUntil - Date.now();
       if (wait > 0){ scheduleHoverOpen(wait + 40); return; }
       card.hoverOpen = true;
-      setOpen(card, true, 'hover');
-    }, delay);
-  }
-  el.addEventListener('pointerenter', e => {
+      setOpen(card, true, 'hov  el.addEventListener('pointerenter', e => {
     if (e.pointerType === 'touch') return;
     card.hovered = true;
+    card.pointerMoved = false;
     clearTimeout(card.closeT);
-    if (card.pinned) return;
-    scheduleHoverOpen(280);
   });
+
+  // Grid reflow can move a card underneath a stationary pointer and fire
+  // pointerenter. Only real pointer movement may start a hover-open timer.
+  el.addEventListener('pointermove', e => {
+    if (e.pointerType === 'touch' || !card.hovered || card.pointerMoved) return;
+    card.pointerMoved = true;
+    if (!card.pinned) scheduleHoverOpen(280);
+  });
+
   const onLeave = e => {
     if (e.pointerType === 'touch') return;
+    const x = e.clientX;
+    const y = e.clientY;
     card.hovered = false;
+    card.pointerMoved = false;
     clearTimeout(card.hoverT);
     clearTimeout(card.closeT);
     card.closeT = setTimeout(() => {
-      if (card.hovered) return;
+      // Ignore a boundary event caused only by layout movement if the
+      // pointer is still physically over this card.
+      const underPointer = document.elementFromPoint(x, y);
+      if (underPointer && card.el.contains(underPointer)){
+        card.hovered = true;
+        return;
+      }
       if (card.hoverOpen){
         card.hoverOpen = false;
         if (!card.pinned) setOpen(card, false, 'hover');
@@ -854,7 +869,7 @@ function buildCard(s){
     }, 160);
   };
   el.addEventListener('pointerleave', onLeave);
-  el.addEventListener('pointercancel', onLeave);
+  el.addEventListener('pointercancel', onLeave);pointercancel', onLeave);
 
   /* --- speakers --- */
   nameBtn.addEventListener('click', e => {
