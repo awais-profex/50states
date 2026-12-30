@@ -236,9 +236,17 @@ button{cursor:pointer}
 }
 .time{
   margin-left:auto;
+  display:inline-flex;align-items:center;justify-content:center;
+  padding:4px 9px;
+  border:1px solid rgba(233,192,122,.34);
+  border-radius:999px;
+  background:rgba(233,192,122,.11);
+  box-shadow:inset 0 1px 0 rgba(255,240,210,.08), 0 3px 12px rgba(0,0,0,.16);
   font-family:'JetBrains Mono',monospace;
-  font-size:10.5px;
-  color:var(--muted);
+  font-size:10.5px;font-weight:700;
+  letter-spacing:.025em;
+  color:var(--gold-2);
+  text-shadow:0 0 12px rgba(233,192,122,.18);
   white-space:nowrap;
   flex:none;
 }
@@ -532,7 +540,6 @@ const emptyEl = document.getElementById('empty');
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const cards = [];
 let activeBtn = null;
-let hoverLockUntil = 0;
 let cols = 0;
 
 /* ===== SPEECH ===== */
@@ -721,7 +728,6 @@ function setOpen(card, want, source){
   const now = captureRects();
   animateFlip(card, old, now, want);
 
-  hoverLockUntil = Date.now() + (want ? 680 : 440);
 }
 
 /* ===== BUILD CARD ===== */
@@ -787,33 +793,15 @@ function buildCard(s){
   const card = {
     s, el, bubble, line, body, inner, nameBtn, paraBtn,
     timeEl: line.querySelector('.time'),
-    pinned: false,
-    hovered: false,
-    hoverOpen: false,
-    pointerMoved: false,
     open: false,
     animMove: null,
-    animBubble: null,
-    hoverT: 0,
-    closeT: 0
+    animBubble: null
   };
 
-  /* --- click: toggle pinned --- */
+  /* --- click: independently toggle this card --- */
   line.addEventListener('click', e => {
     if (e.target.closest('.spk')) return;
-    card.pinned = !card.pinned;
-    if (card.pinned){
-      card.hoverOpen = false;
-      setOpen(card, true, 'click');
-    } else {
-      if (card.hovered){
-        card.hoverOpen = true;
-        setOpen(card, true, 'click');
-      } else {
-        card.hoverOpen = false;
-        setOpen(card, false, 'click');
-      }
-    }
+    setOpen(card, !card.open, 'click');
   });
   line.addEventListener('keydown', e => {
     if (e.target.closest('.spk')) return;
@@ -822,58 +810,6 @@ function buildCard(s){
       line.click();
     }
   });
-
-  /* --- hover: temporary open, with delay + lock to avoid reflow churn --- */
-  function scheduleHoverOpen(delay){
-    clearTimeout(card.hoverT);
-    card.hoverT = setTimeout(() => {
-      if (!card.hovered || card.pinned) return;
-      const wait = hoverLockUntil - Date.now();
-      if (wait > 0){ scheduleHoverOpen(wait + 40); return; }
-      card.hoverOpen = true;
-      setOpen(card, true, 'hover');
-    }, delay);
-  }
-
-  el.addEventListener('pointerenter', e => {
-    if (e.pointerType === 'touch') return;
-    card.hovered = true;
-    card.pointerMoved = false;
-    clearTimeout(card.closeT);
-  });
-
-  // Grid reflow can move a card underneath a stationary pointer and fire
-  // pointerenter. Only real pointer movement may start a hover-open timer.
-  el.addEventListener('pointermove', e => {
-    if (e.pointerType === 'touch' || !card.hovered || card.pointerMoved) return;
-    card.pointerMoved = true;
-    if (!card.pinned) scheduleHoverOpen(280);
-  });
-
-  const onLeave = e => {
-    if (e.pointerType === 'touch') return;
-    const x = e.clientX;
-    const y = e.clientY;
-    card.hovered = false;
-    card.pointerMoved = false;
-    clearTimeout(card.hoverT);
-    clearTimeout(card.closeT);
-    card.closeT = setTimeout(() => {
-      // Ignore a boundary event caused only by layout movement if the
-      // pointer is still physically over this card.
-      const underPointer = document.elementFromPoint(x, y);
-      if (underPointer && card.el.contains(underPointer)){
-        card.hovered = true;
-        return;
-      }
-      if (card.hoverOpen){
-        card.hoverOpen = false;
-        if (!card.pinned) setOpen(card, false, 'hover');
-      }
-    }, 160);
-  };
-  el.addEventListener('pointerleave', onLeave);
-  el.addEventListener('pointercancel', onLeave);
 
   /* --- speakers --- */
   nameBtn.addEventListener('click', e => {
