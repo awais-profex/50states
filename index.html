@@ -831,7 +831,11 @@ function buildCard(s){
       const wait = hoverLockUntil - Date.now();
       if (wait > 0){ scheduleHoverOpen(wait + 40); return; }
       card.hoverOpen = true;
-      setOpen(card, true, 'hov  el.addEventListener('pointerenter', e => {
+      setOpen(card, true, 'hover');
+    }, delay);
+  }
+
+  el.addEventListener('pointerenter', e => {
     if (e.pointerType === 'touch') return;
     card.hovered = true;
     card.pointerMoved = false;
