@@ -280,7 +280,17 @@ button{cursor:pointer}
   color:var(--ink);
   margin-bottom:10px;
 }
-.climate{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.details-row{display:flex;align-items:flex-end;justify-content:space-between;gap:14px}
+.climate{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:6px;
+  flex:1 1 auto;
+  min-width:0;
+  max-width:520px;
+  margin:0;
+  align-content:start;
+}
 .chip{
   display:inline-flex;align-items:center;gap:6px;
   padding:5px 9px;
@@ -294,7 +304,7 @@ button{cursor:pointer}
 .chip .ic{font-size:12px;flex:none}
 .chip .lbl{color:var(--gold);font-weight:700;text-transform:uppercase;letter-spacing:.06em}
 .chip .mos{color:var(--muted);margin-left:auto}
-.read-row{display:flex;justify-content:flex-end}
+.read-row{display:flex;justify-content:flex-end;align-self:flex-end;flex:none}
 .para-spk{
   width:32px;height:32px;padding:0;
   border-radius:50%;
@@ -618,7 +628,11 @@ function finishAllAnims(){
     c.bubble.style.width = '';
     c.bubble.style.height = '';
     c.inner.style.width = '';
-    if (!c.open) c.el.classList.remove('keep-body');
+    if (!c.open){
+      c.el.classList.remove('open', 'open-left', 'keep-body');
+      c.body.inert = true;
+      c.body.setAttribute('aria-hidden', 'true');
+    }
   });
 }
 
@@ -704,30 +718,96 @@ function animateFlip(toggled, oldRects, newRects, opening){
 }
 
 /* ===== OPEN / CLOSE ===== */
+function animateGridShift(oldRects, newRects, skipCard){
+  const dur = REDUCED ? 0 : 380;
+  if (!dur) return;
+  cards.forEach(c => {
+    if (c === skipCard || c.s.hidden) return;
+    const a = oldRects.get(c);
+    const b = newRects.get(c);
+    if (!a || !b) return;
+    const dx = a.l - b.l;
+    const dy = a.t - b.t;
+    if (Math.abs(dx) < .5 && Math.abs(dy) < .5) return;
+    if (c.animMove){ try{ c.animMove.cancel(); }catch{} }
+    c.animMove = c.el.animate([
+      { transform: `translate(${dx}px, ${dy}px)` },
+      { transform: 'translate(0px, 0px)' }
+    ], { duration: dur, easing: 'cubic-bezier(.4,0,.2,1)' });
+    c.animMove.onfinish = () => {
+      c.animMove = null;
+      c.el.style.transform = '';
+    };
+  });
+}
+
 function setOpen(card, want, source){
   if (card.open === want) return;
   finishAllAnims();
-  const old = captureRects();
 
-  if (want){
-    const right = isRightEdge(card.el);
-    card.el.classList.toggle('open-left', right);
-    card.el.classList.add('open');
-  } else {
-    card.el.classList.add('keep-body');
-    card.el.classList.remove('open', 'open-left');
+  if (!want){
+    // Keep the expanded grid slot reserved while the card itself collapses.
+    // Only after it reaches its compact size do neighbouring cards reflow.
+    const start = card.bubble.getBoundingClientRect();
+    const gridGap = parseFloat(getComputedStyle(grid).columnGap) || 0;
+    const columnWidth = (grid.clientWidth - gridGap * (cols - 1)) / cols;
+    const compactHeight = card.line.getBoundingClientRect().height;
+    const duration = REDUCED ? 0 : 380;
+
+    card.open = false;
+    card.line.setAttribute('aria-expanded', 'false');
+    card.body.inert = true;
+    card.body.setAttribute('aria-hidden', 'true');
+    if (activeBtn && card.el.contains(activeBtn)) stopSpeech();
+
+    if (!duration){
+      const before = captureRects();
+      card.el.classList.remove('open', 'open-left', 'keep-body');
+      void grid.offsetHeight;
+      animateGridShift(before, captureRects(), card);
+      return;
+    }
+
+    card.el.classList.add('animating');
+    card.inner.style.width = Math.max(0, start.width - 2) + 'px';
+    card.bubble.style.width = start.width + 'px';
+    card.bubble.style.height = start.height + 'px';
+
+    const animation = card.bubble.animate([
+      { width: start.width + 'px', height: start.height + 'px' },
+      { width: columnWidth + 'px', height: compactHeight + 'px' }
+    ], { duration, easing: 'cubic-bezier(.4,0,.2,1)' });
+    card.animBubble = animation;
+    animation.onfinish = () => {
+      if (card.animBubble !== animation) return;
+      card.animBubble = null;
+      card.bubble.style.width = '';
+      card.bubble.style.height = '';
+      card.inner.style.width = '';
+      card.el.classList.remove('animating');
+
+      // Capture the still-expanded positions, then release the grid slot.
+      const before = captureRects();
+      card.el.classList.remove('open', 'open-left', 'keep-body');
+      void grid.offsetHeight;
+      const after = captureRects();
+      animateGridShift(before, after, card);
+    };
+    return;
   }
 
-  card.open = want;
-  card.line.setAttribute('aria-expanded', String(want));
-  card.body.inert = !want;
-  card.body.setAttribute('aria-hidden', String(!want));
-  if (!want && activeBtn && card.el.contains(activeBtn)) stopSpeech();
+  const old = captureRects();
+  const right = isRightEdge(card.el);
+  card.el.classList.toggle('open-left', right);
+  card.el.classList.add('open');
+  card.open = true;
+  card.line.setAttribute('aria-expanded', 'true');
+  card.body.inert = false;
+  card.body.setAttribute('aria-hidden', 'false');
 
   void grid.offsetHeight;
   const now = captureRects();
-  animateFlip(card, old, now, want);
-
+  animateFlip(card, old, now, true);
 }
 
 /* ===== BUILD CARD ===== */
@@ -775,6 +855,9 @@ function buildCard(s){
     climate.appendChild(chip);
   });
 
+  const detailsRow = document.createElement('div');
+  detailsRow.className = 'details-row';
+
   const readRow = document.createElement('div');
   readRow.className = 'read-row';
   const paraBtn = document.createElement('button');
@@ -785,7 +868,8 @@ function buildCard(s){
   paraBtn.innerHTML = SPK;
   readRow.appendChild(paraBtn);
 
-  inner.append(p, readRow, climate);
+  detailsRow.append(climate, readRow);
+  inner.append(p, detailsRow);
   body.appendChild(inner);
   bubble.append(line, body);
   el.appendChild(bubble);
